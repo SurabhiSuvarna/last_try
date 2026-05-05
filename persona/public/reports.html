@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Persona Reports</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f4f6f9; padding: 24px; }
+
+    h1 { font-size: 22px; margin-bottom: 4px; color: #222; }
+    .subtitle { font-size: 13px; color: #888; margin-bottom: 20px; }
+
+    /* ── Report Cards Grid ── */
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 24px; }
+
+    .card {
+      background: white; border-radius: 10px;
+      border: 1px solid #ddd; padding: 16px;
+      cursor: pointer; transition: box-shadow 0.15s;
+    }
+    .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); border-color: #4a90d9; }
+    .card.selected { border: 2px solid #4a90d9; }
+
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .card-title { font-size: 15px; font-weight: 600; color: #222; }
+    .card-subtitle { font-size: 12px; color: #888; margin-top: 2px; }
+
+    /* Trust score circle */
+    .trust-circle {
+      width: 52px; height: 52px; border-radius: 50%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      font-weight: 700; flex-shrink: 0;
+    }
+    .trust-circle .score { font-size: 16px; line-height: 1; }
+    .trust-circle .label { font-size: 9px; margin-top: 2px; }
+    .trust-high   { background: #dcfce7; color: #166534; }
+    .trust-medium { background: #fef9c3; color: #854d0e; }
+    .trust-low    { background: #fee2e2; color: #991b1b; }
+    .trust-na     { background: #f3f4f6; color: #6b7280; }
+
+    .card-stats { display: flex; gap: 8px; flex-wrap: wrap; }
+    .stat-pill {
+      font-size: 11px; padding: 3px 10px;
+      border-radius: 99px; font-weight: 500;
+    }
+    .pill-blue   { background: #dbeafe; color: #1d4ed8; }
+    .pill-green  { background: #dcfce7; color: #166534; }
+    .pill-red    { background: #fee2e2; color: #991b1b; }
+    .pill-yellow { background: #fef9c3; color: #854d0e; }
+    .pill-gray   { background: #f3f4f6; color: #374151; }
+    .pill-orange { background: #ffedd5; color: #9a3412; }
+
+    /* ── Detail Panel ── */
+    #detail {
+      background: white; border-radius: 10px;
+      border: 1px solid #ddd; padding: 24px;
+      display: none;
+    }
+
+    .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .detail-title { font-size: 18px; font-weight: 600; color: #222; }
+    .close-btn {
+      padding: 6px 14px; border: 1px solid #ddd;
+      border-radius: 5px; cursor: pointer;
+      background: white; font-size: 13px;
+    }
+    .close-btn:hover { background: #f3f4f6; }
+
+    .section { margin-bottom: 20px; }
+    .section-title {
+      font-size: 13px; font-weight: 600;
+      color: #888; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 10px;
+      padding-bottom: 6px; border-bottom: 1px solid #eee;
+    }
+
+    /* Resume verification table */
+    .verify-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .verify-table th {
+      background: #4a90d9; color: white;
+      padding: 8px 12px; text-align: left; font-weight: 500;
+    }
+    .verify-table td { padding: 8px 12px; border-bottom: 1px solid #eee; }
+    .verify-table tr:last-child td { border-bottom: none; }
+    .verify-table tr:hover td { background: #f8faff; }
+
+    /* Trust score bar */
+    .trust-bar-wrap { margin: 8px 0; }
+    .trust-bar-bg { background: #e5e7eb; border-radius: 99px; height: 10px; overflow: hidden; }
+    .trust-bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s; }
+
+    /* Risk flags */
+    .flag-item {
+      padding: 10px 14px; border-radius: 8px;
+      margin-bottom: 8px; border-left: 4px solid;
+    }
+    .flag-high   { background: #fee2e2; border-color: #ef4444; }
+    .flag-medium { background: #fef9c3; border-color: #eab308; }
+    .flag-low    { background: #f0fdf4; border-color: #22c55e; }
+    .flag-title  { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+    .flag-desc   { font-size: 12px; color: #555; }
+
+    /* Summary text */
+    .summary-box {
+      background: #f8faff; border: 1px solid #dbeafe;
+      border-radius: 8px; padding: 14px;
+      font-size: 13px; line-height: 1.7; color: #333;
+      white-space: pre-wrap;
+    }
+
+    /* Confidence meters */
+    .conf-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+    .conf-card { background: #f8f9fa; border-radius: 8px; padding: 12px; text-align: center; }
+    .conf-val  { font-size: 22px; font-weight: 700; color: #4a90d9; }
+    .conf-lbl  { font-size: 11px; color: #888; margin-top: 4px; }
+
+    #status { font-size: 13px; color: #888; margin-bottom: 12px; min-height: 18px; }
+    .refresh-btn {
+      padding: 8px 18px; border: 1px solid #4a90d9;
+      border-radius: 5px; cursor: pointer;
+      background: #4a90d9; color: white;
+      font-size: 13px; margin-bottom: 16px;
+    }
+    .refresh-btn:hover { background: #3a80c9; }
+    .empty { text-align: center; padding: 40px; color: #aaa; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+  <button onclick="window.location.href='index.html'" 
+          style="padding:7px 16px;border:1px solid #ddd;border-radius:5px;
+                 cursor:pointer;background:white;font-size:13px">
+    ← Back to Graph
+  </button>
+  <div>
+    <h1>📋 Persona Reports</h1>
+    <p class="subtitle">Resume verification results from the synthesis pipeline</p>
+  </div>
+</div>
+
+<button class="refresh-btn" onclick="loadReports()">🔄 Refresh Reports</button>
+<div id="status">Loading...</div>
+
+<div class="cards" id="cards"></div>
+<div id="detail"></div>
+
+<script>
+let allReports = [];
+
+function trustClass(score) {
+  if (score == null)  return "trust-na";
+  if (score >= 0.75)  return "trust-high";
+  if (score >= 0.50)  return "trust-medium";
+  return "trust-low";
+}
+
+function trustColor(score) {
+  if (score == null)  return "#9ca3af";
+  if (score >= 0.75)  return "#16a34a";
+  if (score >= 0.50)  return "#ca8a04";
+  return "#dc2626";
+}
+
+function formatScore(score) {
+  return score != null ? Math.round(score * 100) + "%" : "N/A";
+}
+
+async function loadReports() {
+  document.getElementById("status").textContent = "Loading...";
+  try {
+    const res  = await fetch("http://localhost:3000/reports");
+    const data = await res.json();
+    allReports = data;
+
+    if (data.length === 0) {
+      document.getElementById("cards").innerHTML =
+        `<div class="empty">No reports yet. Run: node scripts/seed-phase3-fixtures.js</div>`;
+      document.getElementById("status").textContent = "No reports found.";
+      return;
+    }
+
+    document.getElementById("status").textContent =
+      `${data.length} report${data.length > 1 ? "s" : ""} found.`;
+    renderCards(data);
+  } catch (err) {
+    document.getElementById("status").textContent = "❌ " + err.message + " — is server.js running?";
+  }
+}
+
+function renderCards(reports) {
+  document.getElementById("cards").innerHTML = reports.map(r => {
+    const tc     = trustClass(r.trust_score);
+    const score  = formatScore(r.trust_score);
+    const hitl   = r.requires_review;
+    const date   = r.generated_at ? new Date(r.generated_at).toLocaleString() : "—";
+
+    return `
+    <div class="card" onclick="showDetail('${r.entity_id}')" id="card-${r.entity_id}">
+      <div class="card-header">
+        <div>
+          <div class="card-title">${r.entity_id}</div>
+          <div class="card-subtitle">${date}</div>
+        </div>
+        <div class="trust-circle ${tc}">
+          <span class="score">${score}</span>
+          <span class="label">TRUST</span>
+        </div>
+      </div>
+      <div class="card-stats">
+        ${hitl
+          ? `<span class="stat-pill pill-yellow">⚠️ HITL Review</span>`
+          : `<span class="stat-pill pill-green">✅ Approved</span>`
+        }
+        ${r.verdict ? `<span class="stat-pill pill-blue">${r.verdict}</span>` : ""}
+        ${r.risk_flag_count > 0
+          ? `<span class="stat-pill pill-red">🚩 ${r.risk_flag_count} flag${r.risk_flag_count > 1 ? "s" : ""}</span>`
+          : `<span class="stat-pill pill-green">No flags</span>`
+        }
+        <span class="stat-pill pill-gray">conf: ${formatScore(r.overall_confidence)}</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function showDetail(entityId) {
+  // Highlight selected card
+  document.querySelectorAll(".card").forEach(c => c.classList.remove("selected"));
+  const card = document.getElementById("card-" + entityId);
+  if (card) card.classList.add("selected");
+
+  try {
+    const res    = await fetch(`http://localhost:3000/reports/${entityId}`);
+    const report = await res.json();
+    renderDetail(report);
+  } catch (err) {
+    alert("Failed to load report: " + err.message);
+  }
+}
+
+function renderDetail(r) {
+  const rv      = r.resume_verification;
+  const claims  = rv?.claims || [];
+  const score   = rv?.trust_score;
+  const tc      = trustClass(score);
+  const color   = trustColor(score);
+  const hitl    = r.hitl_status?.requires_review;
+
+  // Resume claims table
+  const claimsHtml = claims.length ? `
+    <table class="verify-table">
+      <thead><tr><th>Type</th><th>Claim</th><th>Status</th></tr></thead>
+      <tbody>
+        ${claims.map(c => `
+          <tr>
+            <td><span class="stat-pill ${
+              c.claim_type === "employment" ? "pill-blue" :
+              c.claim_type === "skill"      ? "pill-orange" : "pill-gray"
+            }">${c.claim_type}</span></td>
+            <td>${c.value}</td>
+            <td>${c.status}</td>
+          </tr>`).join("")}
+      </tbody>
+    </table>` : "<p style='color:#aaa;font-size:13px'>No claims extracted.</p>";
+
+  // Risk flags
+  const flagsHtml = (r.risk_flags || []).length
+    ? r.risk_flags.map(f => `
+        <div class="flag-item flag-${f.severity}">
+          <div class="flag-title">${f.flag_type} — ${f.severity.toUpperCase()}</div>
+          <div class="flag-desc">${f.description}</div>
+        </div>`).join("")
+    : `<p style='color:#aaa;font-size:13px'>✅ No risk flags.</p>`;
+
+  const detail = document.getElementById("detail");
+  detail.style.display = "block";
+  detail.innerHTML = `
+    <div class="detail-header">
+      <div class="detail-title">📄 Report — ${r.entity_id}</div>
+      <button class="close-btn" onclick="closeDetail()">✕ Close</button>
+    </div>
+
+    <!-- Trust Score -->
+    <div class="section">
+      <div class="section-title">Resume Trust Score</div>
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:8px">
+        <div class="trust-circle ${tc}" style="width:64px;height:64px">
+          <span class="score" style="font-size:20px">${formatScore(score)}</span>
+          <span class="label">TRUST</span>
+        </div>
+        <div style="flex:1">
+          <div style="font-size:14px;font-weight:600;color:${color};margin-bottom:6px">
+            ${rv?.verdict || "N/A"}
+          </div>
+          <div class="trust-bar-wrap">
+            <div class="trust-bar-bg">
+              <div class="trust-bar-fill" style="width:${Math.round((score||0)*100)}%;background:${color}"></div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:#888;margin-top:4px">
+            ${rv?.verified || 0} verified &nbsp;•&nbsp; ${rv?.unverified || 0} unverified
+            &nbsp;•&nbsp; ${claims.length} total claims
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Claim Verification -->
+    <div class="section">
+      <div class="section-title">Claim Verification (Resume vs OSINT Graph)</div>
+      ${claimsHtml}
+    </div>
+
+    <!-- Confidence Assessment -->
+    <div class="section">
+      <div class="section-title">Confidence Assessment</div>
+      <div class="conf-grid">
+        <div class="conf-card">
+          <div class="conf-val">${formatScore(r.confidence_assessment?.overall)}</div>
+          <div class="conf-lbl">Overall</div>
+        </div>
+        <div class="conf-card">
+          <div class="conf-val">${formatScore(r.confidence_assessment?.data_completeness)}</div>
+          <div class="conf-lbl">Data Completeness</div>
+        </div>
+        <div class="conf-card">
+          <div class="conf-val">${formatScore(r.confidence_assessment?.source_diversity)}</div>
+          <div class="conf-lbl">Source Diversity</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Risk Flags -->
+    <div class="section">
+      <div class="section-title">Risk Flags</div>
+      ${flagsHtml}
+    </div>
+
+    <!-- HITL Status -->
+    <div class="section">
+      <div class="section-title">HITL Status</div>
+      <div class="flag-item ${hitl ? "flag-medium" : "flag-low"}">
+        <div class="flag-title">${hitl ? "⚠️ Requires Human Review" : "✅ No Review Required"}</div>
+        ${r.hitl_status?.reviewed_by
+          ? `<div class="flag-desc">Reviewed by: ${r.hitl_status.reviewed_by}</div>` : ""}
+      </div>
+    </div>
+
+    <!-- Career Summary -->
+    ${r.career_summary ? `
+    <div class="section">
+      <div class="section-title">Career Summary</div>
+      <div class="summary-box">${r.career_summary}</div>
+    </div>` : ""}
+
+    <!-- Skills Summary -->
+    ${r.skills_summary ? `
+    <div class="section">
+      <div class="section-title">Skills Summary</div>
+      <div class="summary-box">${r.skills_summary}</div>
+    </div>` : ""}
+
+    <!-- Research Summary -->
+    ${r.research_summary ? `
+    <div class="section">
+      <div class="section-title">Research Summary</div>
+      <div class="summary-box">${r.research_summary}</div>
+    </div>` : ""}
+  `;
+
+  detail.scrollIntoView({ behavior: "smooth" });
+}
+
+function closeDetail() {
+  document.getElementById("detail").style.display = "none";
+  document.querySelectorAll(".card").forEach(c => c.classList.remove("selected"));
+}
+
+// Auto load on page open
+loadReports();
+</script>
+</body>
+</html>

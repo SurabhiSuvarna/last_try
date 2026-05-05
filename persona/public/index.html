@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>EvoKG Visualization</title>
+  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; padding: 24px; background: #f4f6f9; margin: 0; }
+    h1 { font-size: 22px; margin-bottom: 16px; color: #222; }
+
+    .buttons { margin-bottom: 12px; display: flex; gap: 10px; }
+    button {
+      padding: 9px 20px;
+      cursor: pointer;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      background: white;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    button:hover { background: #e8f0fe; border-color: #4a90d9; }
+    button.active { background: #4a90d9; color: white; border-color: #4a90d9; }
+
+    .legend {
+      display: flex; gap: 18px; font-size: 13px;
+      margin-bottom: 10px; flex-wrap: wrap; color: #444;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 13px; height: 13px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+    #status {
+      font-size: 13px; color: #666;
+      margin-bottom: 8px; min-height: 20px;
+    }
+
+    #graph {
+      width: 100%; height: 520px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      background: white;
+    }
+
+    /* TEXT TABLE */
+    #text-output {
+      margin-top: 20px;
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 18px;
+      display: none;
+    }
+    #text-output h3 { margin: 0 0 12px; font-size: 16px; color: #333; }
+    table {
+      width: 100%; border-collapse: collapse; font-size: 14px;
+    }
+    th {
+      background: #4a90d9; color: white;
+      padding: 10px 14px; text-align: left;
+      font-weight: 500;
+    }
+    td { padding: 9px 14px; border-bottom: 1px solid #eee; color: #333; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f0f7ff; }
+    .badge {
+      display: inline-block; padding: 2px 10px;
+      border-radius: 99px; font-size: 12px; font-weight: 500;
+    }
+    .badge-person { background: #dbeafe; color: #1d4ed8; }
+    .badge-org    { background: #dcfce7; color: #166534; }
+    .badge-skill  { background: #ffedd5; color: #9a3412; }
+    .badge-alias  { background: #f3e8ff; color: #6b21a8; }
+    .badge-loc    { background: #fef9c3; color: #854d0e; }
+  </style>
+</head>
+<body>
+
+<h1>🚀 EvoKG Visualization</h1>
+
+<div class="buttons">
+  <button id="btn-evolution" onclick="loadGraph('evolution')">Show Evolution</button>
+  <button id="btn-current"   onclick="loadGraph('current')">Show Current State</button>
+  <button id="btn-persona"   onclick="showPersona()">Show Persona</button>
+  <button onclick="window.open('reports.html', '_blank')" 
+          style="background:#4a90d9;color:white;border-color:#4a90d9">
+    📋 View Reports
+  </button>
+</div>
+
+<div class="legend">
+  <span class="legend-item"><span class="dot" style="background:#5b9bd5"></span>Person</span>
+  <span class="legend-item"><span class="dot" style="background:#70ad47"></span>Organization</span>
+  <span class="legend-item"><span class="dot" style="background:#ed7d31"></span>Skill</span>
+  <span class="legend-item"><span class="dot" style="background:#a349a4"></span>Alias</span>
+  <span class="legend-item"><span class="dot" style="background:#ffc000"></span>Location</span>
+</div>
+
+<div id="status">Click a button to load the graph.</div>
+<div id="graph"></div>
+
+<div id="text-output">
+  <h3 id="table-title">Details</h3>
+  <table id="data-table">
+    <thead id="table-head"></thead>
+    <tbody id="table-body"></tbody>
+  </table>
+</div>
+
+<script>
+let network = null;
+
+const COLOR = {
+  Person:       "#5b9bd5",
+  Organization: "#70ad47",
+  Skill:        "#ed7d31",
+  Alias:        "#a349a4",
+  Location:     "#ffc000",
+  Default:      "#bbbbbb"
+};
+
+const BADGE = {
+  Person:       "badge-person",
+  Organization: "badge-org",
+  Skill:        "badge-skill",
+  Alias:        "badge-alias",
+  Location:     "badge-loc"
+};
+
+function nodeColor(labels) {
+  if (!labels) return COLOR.Default;
+  for (const k of Object.keys(COLOR)) {
+    if (labels.includes(k)) return COLOR[k];
+  }
+  return COLOR.Default;
+}
+
+function nodeBadge(labels) {
+  if (!labels) return "badge-person";
+  for (const k of Object.keys(BADGE)) {
+    if (labels.includes(k)) return BADGE[k];
+  }
+  return "badge-person";
+}
+
+function setStatus(msg) {
+  document.getElementById("status").textContent = msg;
+}
+
+function setActiveBtn(id) {
+  ["btn-evolution","btn-current","btn-persona"].forEach(b =>
+    document.getElementById(b).classList.remove("active")
+  );
+  document.getElementById(id).classList.add("active");
+}
+
+async function loadGraph(mode) {
+  setActiveBtn("btn-" + mode);
+  setStatus("Loading...");
+  document.getElementById("text-output").style.display = "none";
+
+  try {
+    const res  = await fetch(`http://localhost:3000/graph?mode=${mode}`);
+    const data = await res.json();
+
+    if (!data.nodes || data.nodes.length === 0) {
+      setStatus("⚠️ No data found. Run your ingestor first.");
+      return;
+    }
+
+    setStatus(`Showing ${data.nodes.length} nodes, ${data.edges.length} relationships.`);
+    renderGraph(data.nodes, data.edges);
+    renderTable(data.nodes, data.edges, mode);
+
+  } catch (err) {
+    setStatus("❌ " + err.message + " — is server.js running?");
+  }
+}
+
+function renderGraph(nodes, edges) {
+  const container = document.getElementById("graph");
+
+  const visNodes = new vis.DataSet(nodes.map(n => ({
+    id:     n.id,
+    label:  n.label,
+    color:  { background: nodeColor(n.labels), border: "rgba(0,0,0,0.15)", highlight: { background: nodeColor(n.labels), border: "#333" } },
+    font:   { color: "#fff", size: 14, face: "Arial", bold: { color: "#fff" } },
+    shape:  "box",
+    margin: { top: 8, bottom: 8, left: 12, right: 12 },
+    widthConstraint: { minimum: 100, maximum: 180 },
+    shadow: false
+  })));
+
+  const visEdges = new vis.DataSet(edges.map(e => ({
+    from:   e.from,
+    to:     e.to,
+    label:  e.type || "",
+    arrows: { to: { enabled: true, scaleFactor: 0.7 } },
+    font:   { size: 11, color: "#555", align: "middle", background: "white" },
+    color:  { color: "#999", highlight: "#4a90d9" },
+    smooth: { type: "curvedCW", roundness: 0.1 }
+  })));
+
+  if (network) network.destroy();
+
+  network = new vis.Network(
+    container,
+    { nodes: visNodes, edges: visEdges },
+    {
+      physics: {
+        enabled: true,
+        solver: "forceAtlas2Based",
+        forceAtlas2Based: {
+          gravitationalConstant: -80,
+          centralGravity: 0.01,
+          springLength: 160,
+          springConstant: 0.08,
+          damping: 0.9
+        },
+        stabilization: {
+          enabled: true,
+          iterations: 300,
+          onlyDynamicEdges: false,
+          fit: true
+        }
+      },
+      interaction: {
+        hover: true,
+        zoomView: true,
+        dragNodes: true,
+        tooltipDelay: 200
+      },
+      layout: { improvedLayout: true }
+    }
+  );
+
+  // Disable physics after stabilization so nodes stop moving
+  network.on("stabilizationIterationsDone", () => {
+    network.setOptions({ physics: { enabled: false } });
+    network.fit({ animation: { duration: 500, easingFunction: "easeInOutQuad" } });
+    setStatus(`✅ Graph ready — ${visNodes.length} nodes, ${visEdges.length} relationships. Drag to explore.`);
+  });
+}
+
+function renderTable(nodes, edges, mode) {
+  const out   = document.getElementById("text-output");
+  const head  = document.getElementById("table-head");
+  const body  = document.getElementById("table-body");
+  const title = document.getElementById("table-title");
+  title.textContent = mode === "current" ? "Current Employments" : "All Graph Nodes";
+  head.innerHTML = `<tr><th>#</th><th>Person</th><th>Type</th><th>Connected To</th><th>Relationship</th></tr>`;
+  const nodeMap = {};
+  nodes.forEach(n => { nodeMap[n.id] = n; });
+  const edgeMap = {};
+  edges.forEach(e => {
+    if (!edgeMap[e.from]) edgeMap[e.from] = new Map();
+    const toLabel = (nodeMap[e.to]?.label || e.to).replace("Person\n","");
+    const key = toLabel + "__" + e.type;
+    if (!edgeMap[e.from].has(key)) edgeMap[e.from].set(key, { toLabel, type: e.type });
+  });
+  const personNodes = nodes.filter(n => n.labels?.includes("Person"));
+  body.innerHTML = personNodes.map((n, i) => {
+    const connections = edgeMap[n.id] ? Array.from(edgeMap[n.id].values()) : [];
+    const grouped = {};
+    connections.forEach(e => { if (!grouped[e.type]) grouped[e.type] = []; grouped[e.type].push(e.toLabel); });
+    const connected = Object.keys(grouped).length ? Object.entries(grouped).map(([type, labels]) => {
+      const bc = type==="WORKED_AT"?"badge-org":type==="HAS_SKILL"?"badge-skill":type==="HAS_ALIAS"?"badge-alias":type==="LOCATED_IN"?"badge-loc":"badge-org";
+      return labels.map(l => `<span class="badge ${bc}">${l}</span>`).join(" ");
+    }).join(" ") : "<span style='color:#aaa'>—</span>";
+    const relTypes = Object.keys(grouped).join(", ") || "—";
+    const personName = n.label.replace("Person\n","");
+    return `<tr><td style="color:#aaa;font-size:12px">${i+1}</td><td><strong>${personName}</strong></td><td><span class="badge ${nodeBadge(n.labels)}">${n.labels?.[0]||"Node"}</span></td><td>${connected}</td><td style="color:#666;font-size:13px">${relTypes}</td></tr>`;
+  }).join("");
+  out.style.display = "block";
+}
+
+async function showPersona() {
+  setActiveBtn("btn-persona");
+  setStatus("Loading persona...");
+  document.getElementById("text-output").style.display = "none";
+
+  try {
+    const res  = await fetch("http://localhost:3000/persona");
+    const data = await res.json();
+
+    document.getElementById("table-title").textContent = "Persona Summary";
+    document.getElementById("table-head").innerHTML = "<tr><th>Summary</th></tr>";
+    const orgBadges = (data.orgs || []).map(o =>
+      `<span class="badge badge-org" style="margin:2px">${o}</span>`
+    ).join(" ");
+    document.getElementById("table-body").innerHTML = `
+      <tr><td style="padding:14px">
+        <p style="font-size:15px;margin:0 0 10px">${data.summary}</p>
+        <div style="margin-top:8px">${orgBadges}</div>
+      </td></tr>`;
+    document.getElementById("text-output").style.display = "block";
+    setStatus("Persona loaded.");
+
+  } catch (err) {
+    setStatus("❌ " + err.message);
+  }
+}
+</script>
+</body>
+</html>

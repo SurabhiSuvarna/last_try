@@ -1,0 +1,10 @@
+{
+  "chainId": 11155111,
+  "rpcUrl": "https://rpc.ankr.com/eth_sepolia/da07f21f99c67c630a4cbef4318f61fcdc09daae798d49afb7d91e5944e2701b",
+  "contracts": {
+    "CertificateRegistry": {
+      "address": "0xfd01214860d3EfA52dfFC3BeA8c7ee9B14a0E6e7",
+      "deployBlock": 10182201
+    }
+  }
+}

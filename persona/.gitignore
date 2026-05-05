@@ -1,0 +1,56 @@
+# OS
+.DS_Store
+
+# Logs
+*.log
+/.vite
+
+# Environment files
+.env
+.env.*
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Blockchain artifacts
+artifacts/
+cache/
+local-chain/
+
+#Agents artifacts
+uploads/
+test/
+
+# IDE
+.vscode/
+
+#Documents
+docs/
+ext_docs/
+CHANGELOG.md
+
+
+node_modules
+.env
+
+# Hardhat files
+/cache
+/artifacts
+
+# TypeChain files
+/typechain
+apps/blockchain/typechain-types
+
+# solidity-coverage files
+/coverage
+/coverage.json
+
+# Hardhat Ignition default folder for deployments against a local node
+ignition/deployments/chain-31337
+
+apps/backend-api/backend/src/ethereum/abis
+apps/backend-api/backend/test

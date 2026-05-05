@@ -1,0 +1,30 @@
+{
+  "name": "temporal-identity-pipeline",
+  "version": "0.1.0",
+  "description": "Temporal Identity Persona Builder — Phase 2 (EvoKG) + Phase 3 (Persona Synthesis)",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start:server": "node server.js",
+    "start:ingestor": "node src/consumer/evokg-ingestor.js",
+    "start:resolver": "node src/consumer/contradiction-resolver.js",
+    "start:synthesizer": "node src/consumer/persona-synthesizer.js",
+    "start:drift": "node src/consumer/drift-detector.js",
+    "init:schema": "node scripts/init-neo4j-schema.js",
+    "seed:phase2": "node scripts/seed-fixtures.js",
+    "seed:phase3": "node scripts/seed-phase3-fixtures.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^16.4.5",
+    "express": "^5.2.1",
+    "js-yaml": "^4.1.0",
+    "kafkajs": "^2.2.4",
+    "kafkajs-snappy": "^1.1.0",
+    "neo4j-driver": "^5.20.0",
+    "uuid": "^9.0.1",
+    "vis-network": "^10.0.2"
+  }
+}

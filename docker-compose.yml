@@ -1,0 +1,120 @@
+services:
+  # ───────── INFRA ─────────
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  neo4j:
+    image: neo4j:5.18-community
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/phase2secret
+    volumes:
+      - neo4j_data:/data
+
+  # ───────── BRIDGE ─────────
+
+  bridge-transformer:
+    build: ./persona
+    depends_on:
+      - kafka
+      - neo4j
+    command: ["node", "src/bridge/bridge-transformer.js"]
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: phase2secret
+
+  # ───────── PHASE 2 ─────────
+
+  evokg-ingestor:
+    build: ./persona
+    depends_on:
+      - kafka
+      - neo4j
+    command: ["node", "src/consumer/evokg-ingestor.js"]
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: phase2secret
+
+  contradiction-resolver:
+    build: ./persona
+    depends_on:
+      - kafka
+      - neo4j
+    command: ["node", "src/consumer/contradiction-resolver.js"]
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: phase2secret
+
+  # ───────── PHASE 3 ─────────
+
+  persona-synthesizer:
+    build: ./persona
+    depends_on:
+      - kafka
+      - neo4j
+    command: ["node", "src/consumer/persona-synthesizer.js"]
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: phase2secret
+      GROQ_API_KEY: ${GROQ_API_KEY}
+
+  drift-detector:
+    build: ./persona
+    depends_on:
+      - kafka
+      - neo4j
+    command: ["node", "src/consumer/drift-detector.js"]
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: phase2secret
+
+  # ───────── UI ─────────
+
+  persona-ui:
+    build: ./persona
+    depends_on:
+      - kafka
+      - neo4j
+    ports:
+      - "3001:3001"
+    command: ["node", "server.js"]
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: phase2secret
+
+volumes:
+  neo4j_data:
