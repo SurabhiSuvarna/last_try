@@ -19,6 +19,17 @@ export interface ListingCandidateIntelligence {
     invite_status: DocumentRequestInvite['status'];
     verification_report: VerificationAgentReport;
     osint: OsintIntakeResult;
+    ai_document_request: AiDocumentRequestResult;
+}
+export interface AiDocumentRequestResult {
+    status: 'NONE' | 'REQUESTED' | 'ALREADY_REQUESTED' | 'EMAIL_FAILED';
+    requested_docs: Array<{
+        item_id: string;
+        doc_type: string;
+        requirement: string;
+    }>;
+    emails_sent: number;
+    reason?: string;
 }
 export declare class DocumentRequestService {
     private readonly templateRepo;
@@ -40,6 +51,7 @@ export declare class DocumentRequestService {
     createTemplate(orgUserId: string, dto: CreateTemplateDto): Promise<{
         template_id: string;
         template_name: string;
+        job_requirement_text: string | null;
     }>;
     addItems(templateId: string, orgUserId: string, dto: AddItemsDto): Promise<{
         items_added: number;
@@ -51,6 +63,7 @@ export declare class DocumentRequestService {
     listTemplates(orgUserId: string): Promise<{
         template_id: string;
         template_name: string;
+        job_requirement_text: string | null;
         created_at: Date;
         required_docs: string[];
         invites_total: number;
@@ -61,6 +74,7 @@ export declare class DocumentRequestService {
     getTemplateDetail(templateId: string, orgUserId: string): Promise<{
         template_id: string;
         template_name: string;
+        job_requirement_text: string | null;
         created_at: Date;
         required_docs: {
             item_id: string;
@@ -79,6 +93,8 @@ export declare class DocumentRequestService {
             items: {
                 item_id: string;
                 doc_type: string;
+                source: "TEMPLATE" | "AI_FOLLOW_UP";
+                requested_requirement: string | null;
                 submitted: boolean;
                 asset_id: string | null;
                 upload_note: string | null;
@@ -96,6 +112,8 @@ export declare class DocumentRequestService {
         items: {
             item_id: string;
             doc_type: string;
+            source: "TEMPLATE" | "AI_FOLLOW_UP";
+            requested_requirement: string | null;
             submitted: boolean;
             submission_id: string | null;
             asset_id: string | null;
@@ -256,6 +274,7 @@ export declare class DocumentRequestService {
     listPublicPostings(): Promise<{
         template_id: string;
         template_name: string;
+        job_requirement_text: string | null;
         organization_name: string;
         created_at: Date;
         required_docs: {
@@ -266,6 +285,7 @@ export declare class DocumentRequestService {
     getTemplatePosting(templateId: string): Promise<{
         template_id: string;
         template_name: string;
+        job_requirement_text: string | null;
         organization_name: string;
         created_at: Date;
         required_docs: {
@@ -273,11 +293,17 @@ export declare class DocumentRequestService {
             doc_type: string;
         }[];
     }>;
-    selfApply(templateId: string, userId: string, userEmail: string): Promise<{
+    selfApply(templateId: string, userId: string, userEmail: string, resume?: Express.Multer.File): Promise<{
+        verification?: any;
         invite_id: string;
         invite_token: string;
         already_applied: boolean;
     }>;
+    private getGlobalTemplateItems;
+    private getItemsForInvite;
+    private countItemsForInvite;
+    private createAiFollowUpDocumentRequests;
+    private buildFollowUpDocType;
     private _assertOrgOwns;
     private accessDirectShareSession;
     private createSignedDirectShareToken;

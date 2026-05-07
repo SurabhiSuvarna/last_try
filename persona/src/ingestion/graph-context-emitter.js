@@ -9,7 +9,7 @@ const { publish, TOPICS } = require("../kafka/client");
  * Passes resume_text through and extracts skills/education from it
  * so persona-synthesizer has data even before Neo4j is enriched.
  */
-async function emitGraphContext(entityId, qualityFlags, resumeText = "") {
+async function emitGraphContext(entityId, qualityFlags, resumeText = "", jobDescription = "") {
   const [careerTimeline, skills, education, coAuthorCount] = await Promise.all([
     queryCareerTimeline(entityId),
     querySkills(entityId),
@@ -33,13 +33,15 @@ async function emitGraphContext(entityId, qualityFlags, resumeText = "") {
     conflict_flags_present: qualityFlags?.conflicting_data || false,
     needs_review:           qualityFlags?.needs_review     || false,
     resume_text:            resumeText || "",
+    job_description:        jobDescription || "",     // ← ADD THIS
   };
 
   await publish(TOPICS.GRAPH_CONTEXT, entityId, payload);
   console.log(
     `[graph-context] Emitted context for ${entityId}` +
     ` (resume_text: ${resumeText ? resumeText.length + " chars" : "none"},` +
-    ` skills: ${resumeSkills.length}, education: ${resumeEducation.length}, career: ${resumeCareer.length})`
+    ` skills: ${resumeSkills.length}, education: ${resumeEducation.length}, career: ${resumeCareer.length},` +
+    ` job_description: ${jobDescription ? jobDescription.length + " chars" : "none"})`
   );
 }
 

@@ -2,7 +2,7 @@
 "use strict";
 
 require("dotenv").config({ path: "./config/.env" });
-const { runResumeVerifierAgent } = require("../agents/resume-verifier-agent");
+const { runJobDescriptionVerifierAgent } = require("../agents/job-description-verifier-agent");
 
 const { kafka, TOPICS, publish }             = require("../kafka/client");
 const { auditLog }                           = require("../utils/audit");
@@ -87,8 +87,16 @@ async function synthesize(entityId, graphContext) {
   // ✅ Uses resume_text from fixture — no hardcoded fallback needed
   // If CertiSure API is set → calls CertiSure first, falls back to Groq
   // If CertiSure API not set → calls Groq directly
-  const resumeText = graphContext.resume_text || "";
-  const resumeVerification = await runResumeVerifierAgent(resumeText, contextPackage);
+  // ── Agent 2.5: Job Description Verifier ─────────────────────────────────────
+// Verifies candidate claims against the job description requirements.
+// Falls back to OSINT graph comparison if no job description is present.
+const resumeText     = graphContext.resume_text     || "";
+const jobDescription = graphContext.job_description || "";
+const resumeVerification = await runJobDescriptionVerifierAgent(
+  resumeText,
+  contextPackage,
+  jobDescription,
+);
 
   // ── HITL gate ─────────────────────────────────────────────────────────────
   const hitlCheck = checkHITLGate(

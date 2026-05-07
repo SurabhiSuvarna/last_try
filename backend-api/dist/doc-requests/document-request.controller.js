@@ -14,6 +14,8 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DocumentRequestController = void 0;
 const common_1 = require("@nestjs/common");
+const platform_express_1 = require("@nestjs/platform-express");
+const multer_1 = require("multer");
 const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 const document_request_service_1 = require("./document-request.service");
 const doc_request_dto_1 = require("./dto/doc-request.dto");
@@ -40,10 +42,10 @@ let DocumentRequestController = class DocumentRequestController {
         const appUrl = req.headers.origin ? String(req.headers.origin) : undefined;
         return this.docRequestService.createInvites(templateId, req.user.user_id, { ...body, appUrl });
     }
-    selfApply(req, templateId) {
+    selfApply(req, templateId, resume) {
         if (!req.user.email)
             throw new common_1.BadRequestException('User email not found in token');
-        return this.docRequestService.selfApply(templateId, req.user.user_id, req.user.email);
+        return this.docRequestService.selfApply(templateId, req.user.user_id, req.user.email, resume);
     }
     listMyInvites(req) {
         if (!req.user.email)
@@ -160,10 +162,15 @@ __decorate([
 ], DocumentRequestController.prototype, "createInvites", null);
 __decorate([
     (0, common_1.Post)('templates/:id/self-apply'),
+    (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('resume', {
+        storage: (0, multer_1.memoryStorage)(),
+        limits: { fileSize: 10 * 1024 * 1024 },
+    })),
     __param(0, (0, common_1.Request)()),
     __param(1, (0, common_1.Param)('id')),
+    __param(2, (0, common_1.UploadedFile)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:paramtypes", [Object, String, Object]),
     __metadata("design:returntype", void 0)
 ], DocumentRequestController.prototype, "selfApply", null);
 __decorate([

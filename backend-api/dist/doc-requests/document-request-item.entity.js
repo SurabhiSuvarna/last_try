@@ -30,6 +30,19 @@ __decorate([
     __metadata("design:type", String)
 ], DocumentRequestItem.prototype, "doc_type", void 0);
 __decorate([
+    (0, typeorm_1.Index)(),
+    (0, typeorm_1.Column)({ type: 'uuid', name: 'requested_for_invite_id', nullable: true }),
+    __metadata("design:type", Object)
+], DocumentRequestItem.prototype, "requested_for_invite_id", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ length: 40, name: 'source', default: 'TEMPLATE' }),
+    __metadata("design:type", String)
+], DocumentRequestItem.prototype, "source", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'text', name: 'requested_requirement', nullable: true }),
+    __metadata("design:type", Object)
+], DocumentRequestItem.prototype, "requested_requirement", void 0);
+__decorate([
     (0, typeorm_1.ManyToOne)(() => document_request_template_entity_1.DocumentRequestTemplate, (t) => t.items, { onDelete: 'CASCADE' }),
     (0, typeorm_1.JoinColumn)({ name: 'template_id' }),
     __metadata("design:type", document_request_template_entity_1.DocumentRequestTemplate)

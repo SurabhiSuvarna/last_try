@@ -8,7 +8,11 @@ import {
     Request,
     UseGuards,
     BadRequestException,
+    UploadedFile,
+    UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import type { Request as ExpressRequest } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { DocumentRequestService } from './document-request.service';
@@ -92,13 +96,18 @@ export class DocumentRequestController {
 
     // ─── User: Self-apply to a public posting (one per account) ──────────────
     @Post('templates/:id/self-apply')
-    selfApply(
-        @Request() req: ExpressRequest & { user: JwtUser },
-        @Param('id') templateId: string,
-    ) {
-        if (!req.user.email) throw new BadRequestException('User email not found in token');
-        return this.docRequestService.selfApply(templateId, req.user.user_id, req.user.email);
-    }
+@UseInterceptors(FileInterceptor('resume', {
+    storage: memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 },
+}))
+selfApply(
+    @Request() req: ExpressRequest & { user: JwtUser },
+    @Param('id') templateId: string,
+    @UploadedFile() resume?: Express.Multer.File,
+) {
+    if (!req.user.email) throw new BadRequestException('User email not found in token');
+    return this.docRequestService.selfApply(templateId, req.user.user_id, req.user.email, resume);
+}
 
     // ─── User: List My Pending/Partial Invites ────────────────────────────────
     @Get('invites/me')

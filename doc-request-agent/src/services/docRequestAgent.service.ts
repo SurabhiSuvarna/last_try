@@ -5,7 +5,7 @@ import { loadBackendEnv } from '../utils/loadBackendEnv';
 loadBackendEnv();
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-const BACKEND_API_URL = process.env.BACKEND_API_URL ?? 'http://localhost:4001';
+const BACKEND_API_URL = process.env.BACKEND_API_URL ?? 'http://localhost:4000';
 const FRONTEND_URL = process.env.FRONTEND_URL ?? process.env.APP_URL ?? 'http://localhost:5173';
 
 export interface ChatMessage {
@@ -18,6 +18,7 @@ export interface AgentResponse {
     phase: 'parse' | 'confirm' | 'dispatch' | 'done';
     parsed?: {
         template_name: string;
+        job_requirement_text?: string;
         required_docs: string[];
         emails: string[];
     };
@@ -40,6 +41,7 @@ If the text came from an uploaded file, it may contain OCR noise, table rows, or
 
 Extract:
 - template_name: A concise name for this request (e.g. "Software Engineer – Background Verification")
+- job_requirement_text: The raw job requirement / policy text that should later be used to verify candidate claims
 - required_docs: Array of document type strings
 - emails: Array of valid email addresses ONLY if explicitly listed in the text — never ask for them
 
@@ -70,6 +72,7 @@ Always respond ONLY with this exact JSON (no markdown outside the JSON block):
   "phase": "parse|confirm|dispatch|done",
   "parsed": {
     "template_name": "...",
+    "job_requirement_text": "...",
     "required_docs": ["...", "..."],
     "emails": ["...", "..."]
   },
@@ -88,6 +91,7 @@ Rules:
 
 interface ParsedPayload {
     template_name: string;
+    job_requirement_text?: string;
     required_docs: string[];
     emails: string[];
 }
@@ -184,12 +188,23 @@ function normalizeStringArray(
 
 function normalizeParsedPayload(value: unknown): ParsedPayload | undefined {
     if (!value || typeof value !== 'object') return undefined;
-    const parsed = value as { template_name?: unknown; required_docs?: unknown; emails?: unknown };
+    const parsed = value as {
+        template_name?: unknown;
+        job_requirement_text?: unknown;
+        required_docs?: unknown;
+        emails?: unknown;
+    };
     const template_name = cleanText(parsed.template_name) || 'Document Request';
+    const job_requirement_text = cleanText(parsed.job_requirement_text);
     const required_docs = normalizeStringArray(parsed.required_docs, normalizeDocType);
     const emails = normalizeStringArray(parsed.emails, normalizeEmail);
     if (!required_docs.length && !emails.length) return undefined;
-    return { template_name, required_docs, emails };
+    return {
+        template_name,
+        ...(job_requirement_text ? { job_requirement_text } : {}),
+        required_docs,
+        emails,
+    };
 }
 
 function resolveFrontendBaseUrl(appUrl?: string): string {
@@ -220,7 +235,7 @@ function fallbackSuggestions(parsed: ParsedPayload, sourceText: string): string[
     }
 
     if (!parsed.emails.length) {
-        suggestions.push('Recipient emails are missing. You can provide them in the next step before dispatch.');
+        suggestions.push('No recipient emails found; publish a public posting link for open applications.');
     }
 
     if (
@@ -344,7 +359,10 @@ export async function runDocRequestAgentChat(
             const tplRes = await fetch(`${backendApiUrl}/doc-requests/templates`, {
                 method: 'POST',
                 headers,
-                body: JSON.stringify({ template_name: normalizedParsed.template_name }),
+                body: JSON.stringify({
+                    template_name: normalizedParsed.template_name,
+                    job_requirement_text: normalizedParsed.job_requirement_text,
+                }),
             });
             const tplData = await parseResponseOrThrow<{ template_id: string }>(
                 tplRes,

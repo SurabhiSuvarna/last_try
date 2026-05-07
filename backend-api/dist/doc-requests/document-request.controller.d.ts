@@ -15,12 +15,14 @@ export declare class DocumentRequestController {
     }, body: CreateTemplateDto): Promise<{
         template_id: string;
         template_name: string;
+        job_requirement_text: string | null;
     }>;
     listTemplates(req: ExpressRequest & {
         user: JwtUser;
     }): Promise<{
         template_id: string;
         template_name: string;
+        job_requirement_text: string | null;
         created_at: Date;
         required_docs: string[];
         invites_total: number;
@@ -33,6 +35,7 @@ export declare class DocumentRequestController {
     }, templateId: string): Promise<{
         template_id: string;
         template_name: string;
+        job_requirement_text: string | null;
         created_at: Date;
         required_docs: {
             item_id: string;
@@ -51,6 +54,8 @@ export declare class DocumentRequestController {
             items: {
                 item_id: string;
                 doc_type: string;
+                source: "TEMPLATE" | "AI_FOLLOW_UP";
+                requested_requirement: string | null;
                 submitted: boolean;
                 asset_id: string | null;
                 upload_note: string | null;
@@ -73,7 +78,8 @@ export declare class DocumentRequestController {
     }>;
     selfApply(req: ExpressRequest & {
         user: JwtUser;
-    }, templateId: string): Promise<{
+    }, templateId: string, resume?: Express.Multer.File): Promise<{
+        verification?: any;
         invite_id: string;
         invite_token: string;
         already_applied: boolean;
@@ -91,6 +97,8 @@ export declare class DocumentRequestController {
         items: {
             item_id: string;
             doc_type: string;
+            source: "TEMPLATE" | "AI_FOLLOW_UP";
+            requested_requirement: string | null;
             submitted: boolean;
             submission_id: string | null;
             asset_id: string | null;

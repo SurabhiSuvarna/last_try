@@ -31,6 +31,14 @@ __decorate([
     __metadata("design:type", String)
 ], DocumentRequestTemplate.prototype, "template_name", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ type: 'text', name: 'job_description', nullable: true }),
+    __metadata("design:type", Object)
+], DocumentRequestTemplate.prototype, "job_description", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'text', nullable: true, default: null }),
+    __metadata("design:type", Object)
+], DocumentRequestTemplate.prototype, "job_requirement_text", void 0);
+__decorate([
     (0, typeorm_1.CreateDateColumn)({ type: 'timestamptz', name: 'created_at' }),
     __metadata("design:type", Date)
 ], DocumentRequestTemplate.prototype, "created_at", void 0);

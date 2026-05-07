@@ -14,14 +14,15 @@ import { WalletLink } from './entities/wallet-link.entity';
   imports: [
     TypeOrmModule.forFeature([User, AuthChallenge, WalletConsent, WalletLink]),
     PassportModule,
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'dev-secret',
-      signOptions: { expiresIn: process.env.JWT_EXPIRES_IN || '15m' }
-    })
+    JwtModule.registerAsync({
+      useFactory: () => ({
+        secret: process.env.JWT_SECRET || 'dev-secret',
+        signOptions: { expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
+      }),
+    }),
   ],
   providers: [AuthService, JwtStrategy],
   controllers: [AuthController],
-  exports: [AuthService]
+  exports: [AuthService],
 })
 export class AuthModule {}
-

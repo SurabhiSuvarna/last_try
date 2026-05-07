@@ -26,13 +26,15 @@ exports.AuthModule = AuthModule = __decorate([
         imports: [
             typeorm_1.TypeOrmModule.forFeature([user_entity_1.User, auth_challenge_entity_1.AuthChallenge, wallet_consent_entity_1.WalletConsent, wallet_link_entity_1.WalletLink]),
             passport_1.PassportModule,
-            jwt_1.JwtModule.register({
-                secret: process.env.JWT_SECRET || 'dev-secret',
-                signOptions: { expiresIn: process.env.JWT_EXPIRES_IN || '15m' }
-            })
+            jwt_1.JwtModule.registerAsync({
+                useFactory: () => ({
+                    secret: process.env.JWT_SECRET || 'dev-secret',
+                    signOptions: { expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
+                }),
+            }),
         ],
         providers: [auth_service_1.AuthService, jwt_strategy_1.JwtStrategy],
         controllers: [auth_controller_1.AuthController],
-        exports: [auth_service_1.AuthService]
+        exports: [auth_service_1.AuthService],
     })
 ], AuthModule);

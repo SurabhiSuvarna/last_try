@@ -1,5 +1,6 @@
 export declare class CreateTemplateDto {
     template_name: string;
+    job_requirement_text?: string;
 }
 export declare class AddItemsDto {
     required_docs: string[];

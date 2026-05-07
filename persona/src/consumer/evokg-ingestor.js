@@ -46,8 +46,9 @@ async function run() {
         return;
       }
 
-      const entityId   = payload.entity_id;
-      const resumeText = payload.resume_text || "";
+      const entityId       = payload.entity_id;
+const resumeText     = payload.resume_text || "";
+const jobDescription = payload.job_description || "";
 
       console.log(`[evokg-ingestor] Received entity ${entityId} (confidence: ${payload.confidence_score}, resume: ${resumeText.length} chars)`);
 
@@ -121,7 +122,7 @@ async function run() {
 
       // ── Emit graph context for Phase 3 (pass resume_text through) ──────────
       try {
-        await emitGraphContext(entityId, payload, resumeText);
+        await emitGraphContext(entityId, payload, resumeText, jobDescription);
       } catch (err) {
         console.error(`[evokg-ingestor] Graph context emit failed for ${entityId}:`, err.message);
       }
