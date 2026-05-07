@@ -663,6 +663,7 @@ async def resolve_identity_intake(
     email: str | None = Form(default=None),
     linkedin_url: str | None = Form(default=None),
     institution: str | None = Form(default=None),
+    job_description: str | None = Form(default=None),
 ):
     """
     Resume-first identity intake endpoint.
@@ -808,6 +809,7 @@ async def resolve_identity_intake(
         emails=deduped_emails if deduped_emails else None,
         linkedin_url=linkedin_url,
         institution=institution,
+        job_description=job_description or "",    # ← ADD THIS
     )
     summary = result.to_summary_dict()
 
@@ -841,6 +843,10 @@ async def resolve_identity_intake(
 
     if extracted is None:
         summary["tool_suggestions"] = _NAME_TOOL_SUGGESTIONS
+
+    # Attach job description so persona pipeline can verify claims against JD
+    if job_description and job_description.strip():
+        summary["job_description"] = job_description.strip()
 
     return summary
 

@@ -70,6 +70,7 @@ class OrchestratorResult:
     errors: list[str] = field(default_factory=list)
     kafka_published: int = 0
     kafka_failed: int = 0
+    job_description: str = ""      # ← ADD THIS
 
     def to_summary_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable summary for the agent LLM."""
@@ -153,6 +154,7 @@ class IdentityOrchestrator:
         emails: list[str] | None = None,
         linkedin_url: str | None = None,
         institution: str | None = None,
+        job_description: str | None = None,    # ← ADD THIS
     ) -> OrchestratorResult:
         """
         Run the full 5-step identity resolution pipeline.
@@ -235,7 +237,10 @@ class IdentityOrchestrator:
             blackbird_query_type = None
             blackbird_query_types: list[str] = []
 
-        result = OrchestratorResult(username=subject)
+        result = OrchestratorResult(
+            username=subject,
+            job_description=(job_description or "").strip(),   # ← ADD THIS
+        )
         result.source_plan = {
             "mode": mode,
             "selected_sources": sources_selected,
@@ -1158,10 +1163,12 @@ class IdentityOrchestrator:
 
                 payload = json.loads(payload_bytes)
                 payload["envelope"]["topic"] = self._config.resolved_topic
+                # Carry job_description into the graph context for persona pipeline
+                if result.job_description:
+                    payload["payload"]["job_description"] = result.job_description
                 payload_bytes = json.dumps(
                     payload, ensure_ascii=False,
                 ).encode("utf-8")
-
                 producer.publish(
                     payload_bytes,
                     key=key,
